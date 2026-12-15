@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-col
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.colmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-col")
+  (:iri-base "https://itonami.cloud/ns/col-market-entry-compliance#")
+
+  (class :col-market-entry-compliance/SupplierRegistration
+    (:extends [:kotoba/Resource])
+    (:implements [:col-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :col-market-entry-compliance/entityId)
+    (:required [:col-market-entry-compliance/entityId :col-market-entry-compliance/nitNumber :col-market-entry-compliance/legalName :col-market-entry-compliance/iso3166Code :col-market-entry-compliance/registrationDate :col-market-entry-compliance/nitVerified :col-market-entry-compliance/msmeClassification])
+    (:invariant "Phase transitions must be approved by the market-entry-compliance-governor before execution; unauthorized transitions are rejected.")
+    (:meaning "governor"))
+
+  (class :col-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:col-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :col-market-entry-compliance/entityId)
+    (:required [:col-market-entry-compliance/entityId :col-market-entry-compliance/phaseCode :col-market-entry-compliance/phaseStatus :col-market-entry-compliance/startedAt :col-market-entry-compliance/completedAt :col-market-entry-compliance/governorDecision])
+    (:invariant "A supplier cannot advance past the document-submission phase unless nitVerified is true; co-entity-missing and nit-unverified are blocking c")
+    (:meaning "compliance-check"))
+
+  (class :col-market-entry-compliance/StatuteProvision
+    (:extends [:kotoba/Resource])
+    (:implements [:col-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :col-market-entry-compliance/entityId)
+    (:required [:col-market-entry-compliance/entityId :col-market-entry-compliance/provisionCode :col-market-entry-compliance/statuteTitle :col-market-entry-compliance/iso3166Code :col-market-entry-compliance/sourceUrl :col-market-entry-compliance/retrievedAt :col-market-entry-compliance/complianceRelevant])
+    (:invariant "Every statute provision and culture catalog item must cite a source URL that was actually fetched and read; entries without spec-basis must")
+    (:meaning "data-integrity"))
+
+  (class :col-market-entry-compliance/RegionalCultureItem
+    (:extends [:kotoba/Resource])
+    (:implements [:col-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :col-market-entry-compliance/entityId)
+    (:required [:col-market-entry-compliance/entityId :col-market-entry-compliance/itemCategory :col-market-entry-compliance/itemName :col-market-entry-compliance/iso3166Code :col-market-entry-compliance/sourceUrl :col-market-entry-compliance/retrievedAt :col-market-entry-compliance/specBasisConfirmed])
+    (:invariant "Compliance audit ledger entries are append-only and integrity-verified via DAG-CBOR hashing; no entry may be modified after recording.")
+    (:meaning "audit-trail"))
+
+  (class :col-market-entry-compliance/ComplianceAuditLedger
+    (:extends [:kotoba/Resource])
+    (:implements [:col-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :col-market-entry-compliance/entityId)
+    (:required [:col-market-entry-compliance/entityId :col-market-entry-compliance/actionType :col-market-entry-compliance/actorId :col-market-entry-compliance/recordedAt :col-market-entry-compliance/outcome :col-market-entry-compliance/dagCborHash])
+    (:invariant "All statute provisions and culture items in this ontology are scoped to ISO 3166-1 alpha-3 code COL; city-level counterparts reside in separ")
+    (:meaning "scope-boundary"))
+
+  (class :col-market-entry-compliance/ProcurementRegistryEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:col-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :col-market-entry-compliance/entityId)
+    (:required [:col-market-entry-compliance/entityId :col-market-entry-compliance/registryCode :col-market-entry-compliance/supplierEntityId :col-market-entry-compliance/eligibilityStatus :col-market-entry-compliance/crossBorderFlag :col-market-entry-compliance/lastUpdated])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An entry in the market-entry procurement registry tracking supplier eligibility and cross-border friction-reduction status."))
+
+  (relation :col-market-entry-compliance/supplierHasPhase
+    (:from :col-market-entry-compliance/SupplierRegistration)
+    (:to :col-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :col-market-entry-compliance/entityId))
+
+  (relation :col-market-entry-compliance/phaseGovernedByStatute
+    (:from :col-market-entry-compliance/MarketEntryPhase)
+    (:to :col-market-entry-compliance/StatuteProvision)
+    (:foreign-key :col-market-entry-compliance/entityId))
+
+  (relation :col-market-entry-compliance/supplierInRegistry
+    (:from :col-market-entry-compliance/SupplierRegistration)
+    (:to :col-market-entry-compliance/ProcurementRegistryEntry)
+    (:foreign-key :col-market-entry-compliance/entityId))
+
+  (relation :col-market-entry-compliance/phaseAuditedByLedger
+    (:from :col-market-entry-compliance/MarketEntryPhase)
+    (:to :col-market-entry-compliance/ComplianceAuditLedger)
+    (:foreign-key :col-market-entry-compliance/entityId))
+
+  (relation :col-market-entry-compliance/cultureItemReferencedByStatute
+    (:from :col-market-entry-compliance/RegionalCultureItem)
+    (:to :col-market-entry-compliance/StatuteProvision)
+    (:foreign-key :col-market-entry-compliance/entityId))
+
+  (action :col-market-entry-compliance/verify-nit
+    (:target :col-market-entry-compliance/SupplierRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Verify the supplier's NIT against DIAN tax records and update the nitVerified flag."))
+
+  (action :col-market-entry-compliance/advance-market-entry-phase
+    (:target :col-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transition a market-entry phase to the next stage, subject to governor approval."))
+
+  (action :col-market-entry-compliance/record-compliance-audit
+    (:target :col-market-entry-compliance/ComplianceAuditLedger)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable audit entry to the compliance ledger with DAG-CBOR integrity hash."))
+
+  (action :col-market-entry-compliance/register-procurement-entry
+    (:target :col-market-entry-compliance/ProcurementRegistryEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a procurement registry entry for a supplier's eligibility status."))
+
+  (action :col-market-entry-compliance/confirm-culture-spec-basis
+    (:target :col-market-entry-compliance/RegionalCultureItem)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Confirm that a regional-culture catalog item has a verified spec-basis from a cited source URL."))
+
+)
